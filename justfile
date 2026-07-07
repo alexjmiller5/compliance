@@ -29,3 +29,7 @@ store-op-token:
     ./scripts/store_op_token.sh filesystem-naming-convention-renamer-op-token
 
 # --- project-specific recipes below (one-offs live in scripts/, run directly) ---
+
+# Dry-run migration plan (report only, NEVER renames) -> data/migration-plan-<date>.md
+plan *ARGS:
+    uv run python -m job.migrate {{ARGS}}
