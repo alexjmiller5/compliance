@@ -68,22 +68,52 @@ materialize placeholder files during the walk.
 - App-managed data dirs inside projects (browser session storage, caches)
   inflate the plan; plain `venv/` is now skipped like `.venv/`.
 
+## Watcher daemon (`src/job/watcher.py` + `src/job/main.py`)
+
+A watchdog-based daemon that watches `~/Desktop` and `~/Documents` for **new
+or renamed** files/dirs and, when a name violates the convention, logs the
+proposed rename via structlog, appends a line
+(`timestamp<TAB>old-path<TAB>new-name`) to `data/suggestions.log`, and posts
+a best-effort macOS notification (`osascript`, wrapped so a failure never
+kills the daemon). Foreground test: `just run`, then
+`touch ~/Desktop/'Bad Name.txt'` and watch the suggestion appear (Ctrl-C to
+stop). Config via env vars (pydantic-settings): `WATCH_ROOTS` (JSON list),
+`SUGGESTIONS_LOG`, `NOTIFY`, `AUTO_RENAME`.
+
+**Assumptions (open questions for the owner):**
+
+- **Suggest-only by default.** Given the migration task's explicit
+  human-approval constraint, the daemon never renames. An
+  `auto_rename: bool = False` settings flag exists, but flipping it today
+  only logs a warning — the rename code path is deliberately not implemented
+  (the whole src tree still contains no rename call). Implementing it is a
+  conscious future step after the owner approves.
+- "Prompting the user" from a background daemon = macOS notification via
+  `osascript -e 'display notification ...'`, best-effort.
+- Events are debounced: watchdog fires bursts per filesystem op, so a path
+  suggested <2s ago is skipped; partial-download suffixes
+  (`.part`/`.crdownload`/`.icloud`/`.download`) and anything matching the
+  engine's skip predicate are ignored.
+- Watched roots default to `~/Desktop` + `~/Documents`; override with
+  `WATCH_ROOTS`.
+
 ## Deployment target
 
-This job runs on **the owner's laptop** (where his iCloud-synced `~/Desktop` and
-`~/Documents` live), NOT the mac mini. Deployed via nix-darwin: add this repo
-as a flake input to the laptop's nix config, enable
+This daemon runs on **the owner's laptop** (where his iCloud-synced `~/Desktop`
+and `~/Documents` live), NOT the mac mini. Deployed via nix-darwin as a
+**keep-alive launchd user agent** (`RunAtLoad` + `KeepAlive`, not a
+schedule): add this repo as a flake input to the laptop's nix config, enable
 `services.filesystem-naming-convention-renamer`, `just switch`.
 
 ## Layout
 
 ```
-src/job/          the job (plain Python)
-scripts/run.sh    launchd entrypoint
-nix/darwin.nix    nix-darwin module (launchd user agent, schedule options)
+src/job/          engine, planner, watcher daemon (plain Python)
+scripts/run.sh    launchd entrypoint (execs the daemon; no secrets step)
+nix/darwin.nix    nix-darwin module (keep-alive launchd user agent)
 flake.nix         exposes darwinModules.default for nix-config to consume
 .env.tpl          empty — this project needs no secrets
-justfile          run / test / check / fmt
+justfile          run / test / check / fmt / plan / logs
 ```
 
 ## Secrets
@@ -94,7 +124,10 @@ and unneeded here.
 
 ## Manual one-time steps (cannot be codified)
 
-- **Full Disk Access (TCC):** the runner (launchd agent / python) must be
-  granted Full Disk Access in System Settings → Privacy & Security to read
-  and — once a plan is approved — rename files under `~/Desktop` and
-  `~/Documents`. TCC is SIP-protected and cannot be set from Nix or scripts.
+- **Full Disk Access (TCC):** the launchd agent's python (the uv-managed
+  interpreter under this repo's `.venv/` — or grant `bash`, which runs
+  `scripts/run.sh`) must be given Full Disk Access in System Settings →
+  Privacy & Security for the daemon to watch `~/Desktop` and `~/Documents`.
+  TCC is SIP-protected and cannot be set from Nix or scripts. `just run` in
+  a normal terminal (which typically already has FDA) works for foreground
+  testing without this grant.

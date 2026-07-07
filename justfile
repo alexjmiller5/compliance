@@ -4,9 +4,9 @@ export PYTHONPATH := "src"
 default:
     @just --list
 
-# Execute the job locally with secrets injected
+# Run the watcher daemon in the foreground (Ctrl-C to stop); no secrets needed
 run:
-    op run --env-file=.env.tpl -- uv run python -m job.main
+    uv run python -m job.main
 
 alias dev := run
 
@@ -20,9 +20,9 @@ check:
 fmt:
     uv run ruff format . && uv run ruff check --fix .
 
-# Tail the launchd logs (on the mini)
+# Tail the daemon logs + suggestions
 logs:
-    tail -F data/launchd.log data/launchd.err.log
+    tail -F data/launchd.log data/launchd.err.log data/suggestions.log
 
 # One-time per machine: put the 1Password SA token in the login Keychain
 store-op-token:

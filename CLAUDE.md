@@ -22,8 +22,24 @@ is a separate, human-triggered step.
 
 ## How it runs
 
-nix-darwin launchd user agent (`nix/darwin.nix`) → `scripts/run.sh` →
+Keep-alive nix-darwin launchd user agent (`nix/darwin.nix`, RunAtLoad +
+KeepAlive — a daemon, not a scheduled job) → `scripts/run.sh` →
 `uv run python -m job.main`.
+
+## Watcher architecture (suggest-only by default)
+
+`job.main` instantiates `Settings()` (watch roots default `~/Desktop` +
+`~/Documents`), starts one watchdog `Observer` over all roots, runs forever.
+`job.watcher.SuggestHandler` handles created/moved events: engine skip
+predicate + partial-download suffixes (`.part`/`.crdownload`/`.icloud`/
+`.download`) filtered out, 2s per-path dedupe (watchdog fires bursts), then
+`detect_convention` + `normalize`; nonconformant names are logged
+(structlog), appended to `data/suggestions.log`, and surfaced via a
+best-effort `osascript` notification. **It never renames**: the
+`auto_rename` settings flag exists but its rename path is deliberately
+unimplemented (human-approval hard constraint — no rename call anywhere in
+src). Tests call the handler directly with fake events; one Observer smoke
+test only.
 
 ## Stack
 
@@ -38,7 +54,7 @@ not a script catalog; one-offs go in `scripts/` and run directly.
 
 | Command | Purpose |
 |---|---|
-| `just run` (alias `dev`) | Execute the job locally |
+| `just run` (alias `dev`) | Watcher daemon in the foreground (Ctrl-C to stop) |
 | `just plan [roots...]` | Dry-run migration plan → `data/migration-plan-<date>.md` (report only, NEVER renames) |
 | `just test` / `just check` / `just fmt` | pytest / ruff read-only / ruff fix |
 | `just logs` | Tail launchd logs |
