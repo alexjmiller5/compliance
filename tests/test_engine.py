@@ -82,6 +82,69 @@ def test_plain_file_outside_git_gets_hyphens(tmp_path):
     assert detect_convention(tmp_path / "notes.txt") == H
 
 
+# --- .naming override ---
+
+
+def test_naming_override_beats_git_detection(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".naming").write_text("hyphens")
+    assert detect_convention(tmp_path / "script.py") == H
+
+
+def test_naming_override_forces_underscores_in_plain_dir(tmp_path):
+    (tmp_path / ".naming").write_text("underscores")
+    assert detect_convention(tmp_path / "notes.txt") == U
+
+
+def test_naming_override_applies_recursively(tmp_path):
+    (tmp_path / ".naming").write_text("underscores")
+    deep = tmp_path / "a" / "b"
+    deep.mkdir(parents=True)
+    assert detect_convention(deep / "notes.txt") == U
+
+
+def test_nested_overrides_nearest_wins(tmp_path):
+    (tmp_path / ".naming").write_text("underscores")
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / ".naming").write_text("hyphens")
+    assert detect_convention(inner / "script.py") == H
+    assert detect_convention(tmp_path / "notes.txt") == U
+
+
+def test_naming_synonyms_case_and_whitespace(tmp_path):
+    for content, expected in [
+        ("  Kebab \n", H),
+        ("HYPHENS", H),
+        ("snake", U),
+        ("\tUnderscores\n", U),
+    ]:
+        (tmp_path / ".naming").write_text(content)
+        assert detect_convention(tmp_path / "notes.txt") == expected
+
+
+def test_invalid_naming_content_ignored_falls_through(tmp_path):
+    (tmp_path / ".naming").write_text("camelCase")
+    assert detect_convention(tmp_path / "script.py") == U  # auto-detect: code ext
+    assert detect_convention(tmp_path / "notes.txt") == H  # auto-detect: default
+
+
+def test_invalid_naming_content_logs_warning(tmp_path, mocker):
+    warn = mocker.patch("job.engine.log.warning")
+    (tmp_path / ".naming").write_text("bogus")
+    detect_convention(tmp_path / "notes.txt")
+    warn.assert_called_once()
+
+
+def test_naming_search_stops_at_home(tmp_path, monkeypatch):
+    (tmp_path / ".naming").write_text("underscores")
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
+    # .naming sits ABOVE $HOME — must not be found
+    assert detect_convention(home / "notes.txt") == H
+
+
 # --- should_skip ---
 
 

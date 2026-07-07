@@ -9,13 +9,26 @@ reviewable rename plan. **It never renames without explicit human approval.**
 
 Pure functions: `normalize(filename, convention)` (idempotent, preserves
 extensions incl. `.tar.gz`, splits camelCase, never touches dotfiles),
-`detect_convention(path)` (`.git` ancestor or code extension → underscores,
-else hyphens — walk stops at `$HOME`/root), and `should_skip(path)`
-(dotfiles, Finder junk, anything under `.git/`, `node_modules/`, `.venv/`,
-`__pycache__/`).
+`detect_convention(path)` (resolution order: nearest `.naming` override →
+`.git` ancestor or code extension → hyphen default — walk stops at
+`$HOME`/root), and `should_skip(path)` (dotfiles, Finder junk, anything under
+`.git/`, `node_modules/`, `.venv/`, `__pycache__/`).
 
 **Assumption (open question for the owner):** lowercasing the stem is treated as
 part of the convention — the Notion spec only specifies separators.
+
+### `.naming` per-directory override
+
+Drop a `.naming` file in a directory to force a convention for it and all
+subfolders, beating git/extension auto-detection (e.g. force hyphens inside a
+code repo). Content is a single word: `hyphens` (or `kebab`) / `underscores`
+(or `snake`) — case-insensitive, surrounding whitespace ignored. Nearest
+ancestor's file wins; unknown content logs a warning and falls through to
+auto-detection; the upward search stops at `$HOME`.
+
+**Assumption (open question for the owner):** Notion Task 2 specified neither the
+dotfile name nor its format — `.naming` + the one-word vocabulary above is a
+choice; rename/extend if you prefer.
 
 ## Deployment target
 

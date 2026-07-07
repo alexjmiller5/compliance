@@ -1,7 +1,8 @@
 """Naming-convention engine: pure functions, no I/O beyond a parent-dir walk.
 
 Convention: kebab-case (hyphens) everywhere, snake_case (underscores) in
-coding contexts (inside a git repo, or code file extensions).
+coding contexts (inside a git repo, or code file extensions). A `.naming`
+dotfile in any ancestor directory (nearest wins) overrides auto-detection.
 
 ASSUMPTION (open question for the owner): lowercasing the stem is treated as part
 of the convention — the Notion spec only talks about separators.
@@ -11,11 +12,28 @@ import re
 from enum import StrEnum
 from pathlib import Path
 
+import structlog
+
+log = structlog.get_logger()
+
 
 class Convention(StrEnum):
     HYPHENS = "-"
     UNDERSCORES = "_"
 
+
+# ASSUMPTION (open question for the owner): Notion Task 2 specifies neither dotfile
+# name nor format. Chosen: file named `.naming`, entire content one word —
+# hyphens/kebab or underscores/snake (case-insensitive, surrounding whitespace
+# ignored). Unknown content -> warn + fall through to auto-detection. Nearest
+# ancestor's file wins; the upward search stops at $HOME.
+NAMING_DOTFILE = ".naming"
+_NAMING_WORDS = {
+    "hyphens": Convention.HYPHENS,
+    "kebab": Convention.HYPHENS,
+    "underscores": Convention.UNDERSCORES,
+    "snake": Convention.UNDERSCORES,
+}
 
 # ponytail: flat set, tune as real files surface
 CODE_EXTENSIONS = {
@@ -57,16 +75,40 @@ def normalize(filename: str, convention: Convention) -> str:
     return stem + ext
 
 
-def detect_convention(path: Path) -> Convention:
-    """UNDERSCORES inside a git repo or for code extensions; HYPHENS otherwise."""
+def _ancestors(path: Path) -> list[Path]:
+    """path.parent up to and including $HOME (or filesystem root)."""
     home = Path.home()
+    out = []
     d = path.parent
     while True:
-        if (d / ".git").is_dir():
-            return Convention.UNDERSCORES
-        if d == home or d == d.parent:  # stop at $HOME or filesystem root
+        out.append(d)
+        if d == home or d == d.parent:
             break
         d = d.parent
+    return out
+
+
+def _naming_override(dirs: list[Path]) -> Convention | None:
+    """Nearest valid .naming dotfile among `dirs`; invalid content warns + falls through."""
+    for d in dirs:
+        f = d / NAMING_DOTFILE
+        if f.is_file():
+            word = f.read_text().strip().lower()
+            if word in _NAMING_WORDS:
+                return _NAMING_WORDS[word]
+            log.warning("invalid_naming_dotfile", path=str(f), content=word)
+            return None  # ponytail: nearest file decides even when invalid
+    return None
+
+
+def detect_convention(path: Path) -> Convention:
+    """Resolution order: nearest .naming override -> git/.extension auto-detect -> hyphen default."""
+    dirs = _ancestors(path)
+    override = _naming_override(dirs)
+    if override is not None:
+        return override
+    if any((d / ".git").is_dir() for d in dirs):
+        return Convention.UNDERSCORES
     if path.suffix.lstrip(".").lower() in CODE_EXTENSIONS:
         return Convention.UNDERSCORES
     return Convention.HYPHENS
