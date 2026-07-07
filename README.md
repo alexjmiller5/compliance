@@ -5,6 +5,18 @@ Suggest-only naming-convention renamer for the owner's Mac. Scans `~/Desktop` an
 (hyphen-case default, underscores in git/code contexts) and emits a
 reviewable rename plan. **It never renames without explicit human approval.**
 
+## Convention engine (`src/job/engine.py`)
+
+Pure functions: `normalize(filename, convention)` (idempotent, preserves
+extensions incl. `.tar.gz`, splits camelCase, never touches dotfiles),
+`detect_convention(path)` (`.git` ancestor or code extension → underscores,
+else hyphens — walk stops at `$HOME`/root), and `should_skip(path)`
+(dotfiles, Finder junk, anything under `.git/`, `node_modules/`, `.venv/`,
+`__pycache__/`).
+
+**Assumption (open question for the owner):** lowercasing the stem is treated as
+part of the convention — the Notion spec only specifies separators.
+
 ## Deployment target
 
 This job runs on **the owner's laptop** (where his iCloud-synced `~/Desktop` and
