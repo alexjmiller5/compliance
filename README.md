@@ -57,6 +57,17 @@ materialize placeholder files during the walk.
 - The module lives at `job.migrate` (the scaffold's package is `job`, not
   `renamer`).
 
+**Findings from the first real run (2026-07-07, ~112k paths, 37s):**
+
+- `normalize` strips leading underscores, so `_utils.py` / Jekyll `_drafts`
+  plan to `utils.py` / `drafts` — almost certainly wrong in code contexts.
+  Review those rows skeptically (open question: preserve leading `_`?).
+- Everything under `coding/reference-repos/` is a read-only clone; its rows
+  land in the code-repos section and should probably all be rejected (open
+  question: exclude that folder outright?).
+- App-managed data dirs inside projects (browser session storage, caches)
+  inflate the plan; plain `venv/` is now skipped like `.venv/`.
+
 ## Deployment target
 
 This job runs on **the owner's laptop** (where his iCloud-synced `~/Desktop` and

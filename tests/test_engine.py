@@ -159,5 +159,6 @@ def test_skips_files_under_ignored_dirs():
     assert should_skip(Path("/x/.git/config"))
     assert should_skip(Path("/x/node_modules/pkg/index.js"))
     assert should_skip(Path("/x/.venv/bin/python"))
+    assert should_skip(Path("/x/venv/lib/site-packages/click/_utils.py"))
     assert should_skip(Path("/x/__pycache__/mod.pyc"))
     assert not should_skip(Path("/x/src/mod.py"))

@@ -39,6 +39,7 @@ not a script catalog; one-offs go in `scripts/` and run directly.
 | Command | Purpose |
 |---|---|
 | `just run` (alias `dev`) | Execute the job locally |
+| `just plan [roots...]` | Dry-run migration plan → `data/migration-plan-<date>.md` (report only, NEVER renames) |
 | `just test` / `just check` / `just fmt` | pytest / ruff read-only / ruff fix |
 | `just logs` | Tail launchd logs |
 

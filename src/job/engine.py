@@ -43,7 +43,7 @@ CODE_EXTENSIONS = {
     "css", "scss", "html", "env", "tf", "proto", "mk",
 }  # fmt: skip
 
-SKIP_DIR_NAMES = {".git", "node_modules", ".venv", "__pycache__"}
+SKIP_DIR_NAMES = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _SEPARATOR_RUN = re.compile(r"[ _-]+")
