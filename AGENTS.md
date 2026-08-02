@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Filesystem naming-convention renamer: scans the owner's iCloud-synced `~/Desktop`
 and `~/Documents`, checks names against his convention (hyphen-case by
@@ -49,7 +49,7 @@ Instantiate `Settings()` inside `main()`, never at import time.
 
 ## Commands
 
-Standard verb set (see global CLAUDE.md) — the justfile is the interface,
+Standard verb set (see global AGENTS.md) — the justfile is the interface,
 not a script catalog; one-offs go in `scripts/` and run directly.
 
 | Command | Purpose |
