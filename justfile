@@ -24,9 +24,6 @@ fmt:
 logs:
     tail -F data/launchd.log data/launchd.err.log data/suggestions.log
 
-# One-time per machine: put the 1Password SA token in the login Keychain
-store-op-token:
-    ./scripts/store_op_token.sh filesystem-naming-convention-renamer-op-token
 
 # --- project-specific recipes below (one-offs live in scripts/, run directly) ---
 
