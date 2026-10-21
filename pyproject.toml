@@ -1,7 +1,7 @@
 [project]
-name = "filesystem-naming-convention-renamer"
+name = "compliance"
 version = "0.1.0"
-description = "Suggest-only filesystem naming-convention renamer for the owner's Mac"
+description = "Suggest-only filesystem prototype for the Compliance review workflow"
 requires-python = ">=3.13"
 dependencies = [
     "httpx>=0.28",

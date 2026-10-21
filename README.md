@@ -1,4 +1,9 @@
-# filesystem-naming-convention-renamer
+# Compliance
+
+The operational Compliance skill and collectors live in agent-config under
+`skills/compliance/`. This repository contains the suggest-only filesystem
+prototype. It is not the operational compliance runner.
+
 
 Suggest-only naming-convention renamer for the owner's Mac. Scans `~/Desktop` and
 `~/Documents` for files/folders that violate his naming convention
@@ -103,7 +108,7 @@ This daemon runs on **the owner's laptop** (where his iCloud-synced `~/Desktop`
 and `~/Documents` live), NOT the mac mini. Deployed via nix-darwin as a
 **keep-alive launchd user agent** (`RunAtLoad` + `KeepAlive`, not a
 schedule): add this repo as a flake input to the laptop's nix config, enable
-`services.filesystem-naming-convention-renamer`, `just switch`.
+`services.compliance`, `just switch`.
 
 ## Layout
 

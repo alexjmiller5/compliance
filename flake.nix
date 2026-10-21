@@ -1,5 +1,5 @@
 {
-  description = "Filesystem naming-convention renamer (launchd job on the owner's laptop)";
+  description = "Compliance filesystem prototype";
 
   outputs = { self, ... }: {
     darwinModules.default = import ./nix/darwin.nix;

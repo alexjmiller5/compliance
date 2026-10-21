@@ -42,7 +42,7 @@ wheels = [
 ]
 
 [[package]]
-name = "filesystem-naming-convention-renamer"
+name = "compliance"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

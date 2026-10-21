@@ -8,28 +8,28 @@
 { config, lib, pkgs, ... }:
 
 let
-  cfg = config.services.filesystem-naming-convention-renamer;
+  cfg = config.services.compliance;
 in
 {
-  options.services.filesystem-naming-convention-renamer = {
+  options.services.compliance = {
     enable = lib.mkEnableOption "the filesystem naming-convention watcher daemon (suggest-only)";
 
     user = lib.mkOption {
       type = lib.types.str;
       description = "Login user the job runs as.";
-      example = "<user>";
+      example = "user";
     };
 
     checkoutDir = lib.mkOption {
       type = lib.types.str;
       description = "Absolute path to the cloned repo (writable, in the user's home).";
-      example = "/Users/<user>/Desktop/coding/active-projects/filesystem-naming-convention-renamer";
+      example = "/path/to/compliance";
     };
 
   };
 
   config = lib.mkIf cfg.enable {
-    launchd.user.agents.filesystem-naming-convention-renamer = {
+    launchd.user.agents.compliance = {
       serviceConfig = {
         Label = "com.example.filesystem-naming-convention-renamer";
         ProgramArguments = [

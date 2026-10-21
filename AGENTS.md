@@ -1,6 +1,11 @@
-# AGENTS.md
+# Compliance
 
-Filesystem naming-convention renamer: scans the owner's iCloud-synced `~/Desktop`
+The operational Compliance skill and collectors live in agent-config under
+`skills/compliance/`. This repository contains the suggest-only filesystem
+prototype. It is not the operational compliance runner.
+
+
+Compliance: scans the owner's iCloud-synced `~/Desktop`
 and `~/Documents`, checks names against his convention (hyphen-case by
 default, underscores in git/code contexts), and **suggests** renames.
 
