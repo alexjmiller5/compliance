@@ -1,69 +1,44 @@
 # Compliance
 
-The operational Compliance skill and collectors live in agent-config under
-`skills/compliance/`. This repository contains the suggest-only filesystem
-prototype. It is not the operational compliance runner.
+Ad hoc compliance review CLI. `compliance scan` collects current state for five
+domains (files, notes, onepassword, projects, browser), applies each domain's
+policy and stores the latest observation; `show` and `lookup` read it back.
+Review procedure and prose policy live in the agent-config `compliance` skill;
+this repo ships only the mechanics.
 
+## Layout
 
-Compliance: scans the owner's iCloud-synced `~/Desktop`
-and `~/Documents`, checks names against his convention (hyphen-case by
-default, underscores in git/code contexts), and **suggests** renames.
+```
+src/compliance/cli.py          entry point: scan, show, lookup, policy, exceptions, connections, notes, browser, voice-memos
+src/compliance/common.py       snapshot, policy and exception primitives
+src/compliance/<domain>.py     one collector per domain (collect(policy, **connections))
+src/compliance/notes.jxa       Notes bridge (osascript)
+src/compliance/chrome_tabs.mjs browser collector and group review/delete (node)
+src/compliance/chrome_groups.swift native Chrome confirmation helper
+package.nix, home-manager.nix  Nix package and `programs.compliance` module
+```
 
-**Hard constraint: this tool NEVER renames anything without explicit human
-approval.** It emits a reviewable rename plan (dry-run only); applying a plan
-is a separate, human-triggered step.
+## State, never code
 
-## Deviations from the mini-job template
+- Policy: `<config-dir>/policy/<domain>.json`, managed with `compliance policy set|show|list`.
+  A policy change needs no commit. A missing policy is `unavailable` coverage, never clean.
+- Per-machine source settings: `<config-dir>/connections.json` (`connections set`).
+  The browser domain needs `group-script`, a cdp-group.mjs that owns one tab group per session.
+- Temporary allowances: `<config-dir>/exceptions.json`.
+- Observations: `<state-dir>/<domain>.json`.
+- Defaults: `$XDG_CONFIG_HOME/compliance` and `$XDG_STATE_HOME/compliance`.
 
-1. **No secrets.** This tool only touches the local filesystem, so `.env.tpl`
-   is intentionally empty and NO 1Password vault or service account was
-   created for this project (don't burn a vault on a secretless project).
-   `scripts/run.sh`'s `op run` wrapper is kept but inert — with an empty env
-   file it just execs the command.
-2. **Deployment target is the owner's LAPTOP, not the mac mini.** His iCloud-synced
-   `~/Desktop` and `~/Documents` live there. `nix/darwin.nix` is kept and is
-   consumed via nix-darwin on the laptop. Full Disk Access (TCC) is required
-   to touch those folders — non-codifiable, documented in README.
-
-## How it runs
-
-Keep-alive nix-darwin launchd user agent (`nix/darwin.nix`, RunAtLoad +
-KeepAlive — a daemon, not a scheduled job) → `scripts/run.sh` →
-`uv run python -m job.main`.
-
-## Watcher architecture (suggest-only by default)
-
-`job.main` instantiates `Settings()` (watch roots default `~/Desktop` +
-`~/Documents`), starts one watchdog `Observer` over all roots, runs forever.
-`job.watcher.SuggestHandler` handles created/moved events: engine skip
-predicate + partial-download suffixes (`.part`/`.crdownload`/`.icloud`/
-`.download`) filtered out, 2s per-path dedupe (watchdog fires bursts), then
-`detect_convention` + `normalize`; nonconformant names are logged
-(structlog), appended to `data/suggestions.log`, and surfaced via a
-best-effort `osascript` notification. **It never renames**: the
-`auto_rename` settings flag exists but its rename path is deliberately
-unimplemented (human-approval hard constraint — no rename call anywhere in
-src). Tests call the handler directly with fake events; one Observer smoke
-test only.
-
-## Stack
-
-uv · pydantic-settings (env config) · structlog · pytest + pytest-mock · ruff.
-Logs land in `data/launchd.log` / `data/launchd.err.log` (gitignored).
-Instantiate `Settings()` inside `main()`, never at import time.
+No personal values in code or tests: commands that reach 1Password, GitHub or a
+catalog come from policy. Collectors never persist subprocess stderr.
 
 ## Commands
 
-Standard verb set (see global AGENTS.md) — the justfile is the interface,
-not a script catalog; one-offs go in `scripts/` and run directly.
-
 | Command | Purpose |
 |---|---|
-| `just run` (alias `dev`) | Watcher daemon in the foreground (Ctrl-C to stop) |
-| `just plan [roots...]` | Dry-run migration plan → `data/migration-plan-<date>.md` (report only, NEVER renames) |
-| `just test` / `just check` / `just fmt` | pytest / ruff read-only / ruff fix |
-| `just logs` | Tail launchd logs |
+| `just run <args>` | CLI from the working tree |
+| `just test` | pytest + node tests |
+| `just check` | ruff + flake check |
+| `just fmt` | ruff fixes |
 
-## TDD
-
-Write the test in `tests/` first, then the `src/job/` code.
+CI (`.github/workflows/check.yml`) runs the same checks on push. Install is the
+flake's `homeManagerModules.default` with `programs.compliance.enable = true`.

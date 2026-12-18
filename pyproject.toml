@@ -1,22 +1,18 @@
 [project]
 name = "compliance"
-version = "0.1.0"
-description = "Suggest-only filesystem prototype for the Compliance review workflow"
+version = "0.2.0"
+description = "Ad hoc compliance review: files, Apple Notes, 1Password metadata, projects and browser tab groups"
 requires-python = ">=3.13"
-dependencies = [
-    "httpx>=0.28",
-    "pydantic>=2.10",
-    "pydantic-settings>=2.7",
-    "structlog>=25.1",
-    "watchdog>=6.0.0",
-]
+dependencies = []
+
+[project.scripts]
+compliance = "compliance.cli:main"
 
 [dependency-groups]
-dev = [
-    "pytest>=8.3",
-    "pytest-mock>=3.14",
-    "ruff>=0.9",
-]
+dev = ["pytest>=8.3", "pytest-mock>=3.14", "ruff>=0.9"]
+
+[tool.uv]
+package = false
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -24,4 +20,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 src = ["src", "tests"]
-line-length = 100
+line-length = 140

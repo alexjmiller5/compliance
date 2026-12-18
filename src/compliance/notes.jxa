@@ -1,0 +1,84 @@
+// Native Notes bridge. Inventory is metadata only; read/delete address stable IDs.
+function run(args) {
+    const app = Application('Notes');
+    const action = args[0] || 'scan';
+    const input = args[1] ? JSON.parse(args[1]) : {};
+    const iso = value => value ? value.toISOString() : null;
+    if (action === 'scan') {
+        const result = {accounts: [], errors: []};
+        for (const account of app.accounts()) {
+            let id = null;
+            try {
+                id = account.id();
+                const ids = account.notes.id();
+                const fields = {};
+                for (const [key, property] of Object.entries({title: 'name', created_at: 'creationDate', modified_at: 'modificationDate', locked: 'passwordProtected'})) {
+                    try {
+                        fields[key] = account.notes[property]();
+                        if (fields[key].length !== ids.length) throw Error('Membership changed during enumeration');
+                    } catch (error) {
+                        result.errors.push({account_id: id, field: key, error: 'Metadata unavailable or changed during scan'});
+                        fields[key] = ids.map(() => null);
+                    }
+                }
+                const folders = {}, visited = new Set();
+                function visit(collection) {
+                    for (const folder of collection()) {
+                        const folderId = folder.id();
+                        if (visited.has(folderId)) continue;
+                        visited.add(folderId);
+                        const name = folder.name();
+                        for (const noteId of folder.notes.id()) folders[noteId] = {folder_id: folderId, folder_name: name};
+                        visit(folder.folders);
+                    }
+                }
+                try { visit(account.folders); }
+                catch (error) { result.errors.push({account_id: id, error: 'Some folder membership is unavailable'}); }
+                const notes = ids.map((noteId, index) => ({id: noteId, title: fields.title[index],
+                    created_at: iso(fields.created_at[index]), modified_at: iso(fields.modified_at[index]),
+                    locked: fields.locked[index], ...folders[noteId],
+                    ...(!folders[noteId] ? {error: 'Folder membership unavailable'} : {})}));
+                if (JSON.stringify(account.notes.id()) !== JSON.stringify(ids)) {
+                    result.errors.push({account_id: id, error: 'Note membership changed during scan'});
+                }
+                result.accounts.push({id, name: account.name(), notes});
+            } catch (error) { result.errors.push({account_id: id, error: 'Account enumeration failed'}); }
+        }
+        return JSON.stringify(result);
+    }
+    if (!input.id) throw Error('A stable note ID is required');
+    // Notes moves a deleted note into Recently Deleted under the same ID.
+    const folderOf = id => { const f = app.folders().find(f => f.notes.id().includes(id)); return f ? f.name() : null; };
+    const note = app.notes.byId(input.id);
+    if (note.id() !== input.id) throw Error('Note identity mismatch');
+    if (note.passwordProtected()) throw Error('Protected note is unverified; unlock it through Notes before proceeding');
+    const before = iso(note.modificationDate());
+    const title = note.name();
+    if (/(^|[^\w#])#keep(?![\w-])/i.test(title)) throw Error('Kept note is excluded from agent triage');
+    const plaintext = note.plaintext();
+    if (plaintext.split(/\r?\n/).some(line => line.trim().toLowerCase() === '#keep')) {
+        throw Error('Kept note is excluded from agent triage');
+    }
+    if (iso(note.modificationDate()) !== before) throw Error('Note changed while checking protection; refresh it');
+    if (action === 'read') {
+        const attachmentIds = note.attachments.id();
+        const names = note.attachments.name();
+        const urls = note.attachments.url();
+        const value = {id: note.id(), title, created_at: iso(note.creationDate()),
+            modified_at: before, locked: false, folder_name: folderOf(input.id), plaintext, html: note.body(),
+            attachments: attachmentIds.map((id, i) => ({id, name: names[i], url: urls[i] || null}))};
+        if (iso(note.modificationDate()) !== before) throw Error('Note changed while reading; refresh it');
+        return JSON.stringify(value);
+    }
+    if (action === 'delete') {
+        if (!input.approved || !input.modified_at) throw Error('Approved current content receipt is required');
+        if (iso(note.modificationDate()) !== input.modified_at) throw Error('Note changed; read and review it again');
+        const deleted = input.deleted_folders || [];
+        if (deleted.includes(folderOf(input.id))) throw Error('Note is already deleted; deleting it again is permanent');
+        app.delete(note);
+        const recoverable = deleted.includes(folderOf(input.id));
+        if (app.notes.id().includes(input.id) && !recoverable) throw Error('Removal is not yet verified');
+        return JSON.stringify({deleted_id: input.id, verified: true, recoverable});
+    }
+    throw Error('Unknown Notes action');
+}

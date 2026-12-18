@@ -1,32 +1,18 @@
 set shell := ["bash", "-cu"]
-export PYTHONPATH := "src"
 
 default:
     @just --list
 
-# Run the watcher daemon in the foreground (Ctrl-C to stop); no secrets needed
-run:
-    uv run python -m job.main
-
-alias dev := run
+# Run the CLI from the working tree, e.g. `just run show files`
+run *ARGS:
+    PYTHONPATH=src uv run python -m compliance.cli {{ARGS}}
 
 test:
-    uv run pytest
+    uv run pytest -q && node --test tests/*.mjs
 
 # All static analysis (read-only, CI-safe)
 check:
-    uv run ruff check . && uv run ruff format --check .
+    uv run ruff check . && nix flake check --no-build
 
 fmt:
-    uv run ruff format . && uv run ruff check --fix .
-
-# Tail the daemon logs + suggestions
-logs:
-    tail -F data/launchd.log data/launchd.err.log data/suggestions.log
-
-
-# --- project-specific recipes below (one-offs live in scripts/, run directly) ---
-
-# Dry-run migration plan (report only, NEVER renames) -> data/migration-plan-<date>.md
-plan *ARGS:
-    uv run python -m job.migrate {{ARGS}}
+    uv run ruff check --fix .
